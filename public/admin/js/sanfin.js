@@ -13,6 +13,30 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
+    document.querySelectorAll('[data-entity-dependent]').forEach((dependentSelect) => {
+        const entitySelect = dependentSelect.closest('form')?.querySelector('[data-entity-select]');
+        if (!entitySelect) return;
+
+        const filterOptions = (resetInvalid = false) => {
+            const entityId = entitySelect.value;
+
+            Array.from(dependentSelect.options).forEach((option) => {
+                const optionEntityId = option.dataset.entity;
+                const matches = !optionEntityId || !entityId || optionEntityId === entityId;
+                option.hidden = !matches;
+                option.disabled = !matches;
+            });
+
+            const selectedOption = dependentSelect.selectedOptions[0];
+            if (resetInvalid && selectedOption?.dataset.entity && selectedOption.dataset.entity !== entityId) {
+                dependentSelect.value = '';
+            }
+        };
+
+        entitySelect.addEventListener('change', () => filterOptions(true));
+        filterOptions();
+    });
+
     const sourceSelect = document.querySelector('[data-item-select]');
     const qtyInput = document.querySelector('[data-quantity]');
     const rateInput = document.querySelector('[data-unit-price]');

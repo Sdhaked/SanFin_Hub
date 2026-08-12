@@ -13,7 +13,7 @@ class ProductController extends Controller
 {
     public function index(Request $request)
     {
-        $products = Product::query()->with('incomeAccount')
+        $products = Product::query()->with(['entity', 'incomeAccount'])
             ->whereIn('entity_id', $this->assignedEntityIds())
             ->when($request->filled('search'), function ($query) use ($request): void {
                 $term = '%'.$request->string('search')->trim().'%';
@@ -25,7 +25,7 @@ class ProductController extends Controller
 
     public function create()
     {
-        return view('products.form', ['incomeAccounts' => $this->incomeAccounts()]);
+        return view('products.form', $this->formData());
     }
 
     public function store(Request $request)
@@ -39,7 +39,7 @@ class ProductController extends Controller
     {
         $this->authorizeEntityId($product->entity_id);
 
-        return view('products.form', ['product' => $product, 'incomeAccounts' => $this->incomeAccounts()]);
+        return view('products.form', $this->formData($product) + compact('product'));
     }
 
     public function update(Request $request, Product $product)
@@ -58,24 +58,36 @@ class ProductController extends Controller
         return back()->with('success', 'Product removed.');
     }
 
-    private function incomeAccounts()
+    private function formData(?Product $product = null): array
     {
-        return Account::query()->whereIn('entity_id', $this->assignedEntityIds())->where('type', 'income')->where('is_active', true)
-            ->whereHas('entity', fn ($q) => $q->where('slug', 'san-cakes'))->orderBy('name')->get();
+        return [
+            'entities' => Entity::query()->whereIn('id', $this->assignedEntityIds())->where('type', 'business')
+                ->where(fn ($query) => $query->where('is_active', true)->when($product, fn ($current) => $current->orWhere('entities.id', $product->entity_id)))
+                ->orderBy('name')->get(),
+            'incomeAccounts' => Account::query()->with('entity')->whereIn('entity_id', $this->assignedEntityIds())->where('type', 'income')
+                ->where(fn ($query) => $query->where('is_active', true)->when($product, fn ($current) => $current->orWhere('accounts.id', $product->income_account_id)))
+                ->whereHas('entity', fn ($query) => $query->where('type', 'business')
+                    ->where(fn ($entityQuery) => $entityQuery->where('is_active', true)->when($product, fn ($current) => $current->orWhere('entities.id', $product->entity_id))))
+                ->orderBy('name')->get(),
+        ];
     }
 
     private function validated(Request $request, ?Product $product = null): array
     {
-        $cakes = Entity::query()->where('slug', 'san-cakes')->firstOrFail();
-        $this->authorizeEntityId($cakes->id);
+        $entityId = $request->input('entity_id');
 
         $data = $request->validate([
+            'entity_id' => ['required', Rule::exists('entities', 'id')->where(function ($query) use ($product): void {
+                $query->whereIn('id', $this->assignedEntityIds())
+                    ->where('type', 'business')
+                    ->where(fn ($entityQuery) => $entityQuery->where('is_active', true)->when($product, fn ($current) => $current->orWhere('id', $product->entity_id)));
+            })],
             'name' => [
                 'required',
                 'string',
                 'max:150',
                 Rule::unique('products', 'name')
-                    ->where(fn ($query) => $query->where('entity_id', $cakes->id))
+                    ->where(fn ($query) => $query->where('entity_id', $entityId))
                     ->ignore($product),
             ],
             'category' => ['nullable', 'string', 'max:100'],
@@ -87,10 +99,12 @@ class ProductController extends Controller
             'description' => ['nullable', 'string', 'max:2000'],
         ]);
         $account = Account::findOrFail($data['income_account_id']);
-        if ($account->type !== 'income' || (int) $account->entity_id !== (int) $cakes->id) {
-            throw ValidationException::withMessages(['income_account_id' => 'Select a San Cakes income account.']);
+        $retainingCurrentAccount = $product && (int) $account->id === (int) $product->income_account_id;
+        if ($account->type !== 'income'
+            || (int) $account->entity_id !== (int) $data['entity_id']
+            || (! $account->is_active && ! $retainingCurrentAccount)) {
+            throw ValidationException::withMessages(['income_account_id' => 'Select an income account belonging to the selected business.']);
         }
-        $data['entity_id'] = $cakes->id;
         $data['is_active'] = $request->boolean('is_active');
         $data['track_inventory'] = $request->boolean('track_inventory');
 

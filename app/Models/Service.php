@@ -36,7 +36,7 @@ class Service extends Model
         static::saving(function (Service $service): void {
             $entityIsAllowed = Entity::query()
                 ->whereKey($service->entity_id)
-                ->whereIn('slug', ['san-drives', 'san-trains'])
+                ->where('type', 'business')
                 ->exists();
 
             $accountIsValid = Account::query()
@@ -46,7 +46,7 @@ class Service extends Model
                 ->exists();
 
             if (! $entityIsAllowed || ! $accountIsValid) {
-                throw new DomainException('Services must belong to San Drives or San Trains and use that entity\'s income account.');
+                throw new DomainException('Services must belong to a business entity and use that entity\'s income account.');
             }
         });
     }

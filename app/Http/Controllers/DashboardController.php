@@ -24,20 +24,41 @@ class DashboardController extends Controller
             ->whereBetween('transaction_date', [$month->copy()->startOfMonth(), $month->copy()->endOfMonth()])
             ->when($entityId, fn ($query) => $query->where('entity_id', $entityId));
 
-        $income = (clone $base)->where('type', 'income')->sum('total_amount');
-        $expense = (clone $base)->where('type', 'expense')->sum('total_amount');
+        $totals = (clone $base)
+            ->selectRaw("COALESCE(SUM(CASE WHEN type = 'income' THEN total_amount ELSE 0 END), 0) AS income")
+            ->selectRaw("COALESCE(SUM(CASE WHEN type = 'expense' THEN total_amount ELSE 0 END), 0) AS expense")
+            ->first();
+        $income = (float) ($totals?->income ?? 0);
+        $expense = (float) ($totals?->expense ?? 0);
         $entities = Entity::query()->whereIn('id', $this->assignedEntityIds())->where('is_active', true)->orderBy('id')->get();
-        $entitySummary = $entities->map(function (Entity $entity) use ($month): array {
-            $query = Transaction::query()->where('entity_id', $entity->id)
-                ->whereBetween('transaction_date', [$month->copy()->startOfMonth(), $month->copy()->endOfMonth()]);
-            $income = (clone $query)->where('type', 'income')->sum('total_amount');
-            $expense = (clone $query)->where('type', 'expense')->sum('total_amount');
+        $summaryEntities = $entityId ? $entities->where('id', $entityId) : $entities;
+        $entityAggregates = Transaction::query()
+            ->whereIn('entity_id', $summaryEntities->pluck('id'))
+            ->whereBetween('transaction_date', [$month->copy()->startOfMonth(), $month->copy()->endOfMonth()])
+            ->select('entity_id')
+            ->selectRaw("COALESCE(SUM(CASE WHEN type = 'income' THEN total_amount ELSE 0 END), 0) AS income")
+            ->selectRaw("COALESCE(SUM(CASE WHEN type = 'expense' THEN total_amount ELSE 0 END), 0) AS expense")
+            ->groupBy('entity_id')
+            ->get()
+            ->keyBy('entity_id');
+        $entitySummary = $summaryEntities->map(function (Entity $entity) use ($entityAggregates): array {
+            $row = $entityAggregates->get($entity->id);
+            $income = (float) ($row?->income ?? 0);
+            $expense = (float) ($row?->expense ?? 0);
 
             return ['name' => $entity->name, 'income' => $income, 'expense' => $expense, 'net' => $income - $expense];
         });
 
-        $recentTransactions = Transaction::query()->with('entity')->whereIn('entity_id', $this->assignedEntityIds())->latest('transaction_date')->latest('id')->limit(10)->get();
-        $alerts = $alertService->all($this->assignedEntityIds());
+        $recentTransactions = Transaction::query()
+            ->with('entity')
+            ->whereIn('entity_id', $this->assignedEntityIds())
+            ->whereBetween('transaction_date', [$month->copy()->startOfMonth(), $month->copy()->endOfMonth()])
+            ->when($entityId, fn ($query) => $query->where('entity_id', $entityId))
+            ->latest('transaction_date')
+            ->latest('id')
+            ->limit(10)
+            ->get();
+        $alerts = $alertService->all($entityId ? [$entityId] : $this->assignedEntityIds());
 
         return view('dashboard', compact('entities', 'entitySummary', 'recentTransactions', 'alerts') + [
             'summary' => ['income' => $income, 'expense' => $expense, 'net' => $income - $expense],

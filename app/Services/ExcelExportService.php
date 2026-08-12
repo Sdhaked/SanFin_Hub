@@ -5,6 +5,7 @@ namespace App\Services;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Shared\Date;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
@@ -39,10 +40,19 @@ class ExcelExportService
         $sheet->setTitle($sheetName);
         $sheet->setShowGridlines(false);
 
+        $entities = array_values($report['entities']);
+        $entitySlugs = array_column($entities, 'slug');
         $expenseHeads = array_values($report['expense_heads']);
-        $expenseStartColumn = 8;
-        $lastColumnIndex = max(7, $expenseStartColumn + count($expenseHeads) - 1);
+        $incomeStartColumn = 2;
+        $incomeEndColumn = $incomeStartColumn + count($entities) - 1;
+        $totalIncomeColumn = $incomeEndColumn + 1;
+        $totalExpenseColumn = $totalIncomeColumn + 1;
+        $expenseStartColumn = $totalExpenseColumn + 1;
+        $lastColumnIndex = max($totalExpenseColumn, $expenseStartColumn + count($expenseHeads) - 1);
         $lastColumn = Coordinate::stringFromColumnIndex($lastColumnIndex);
+        $incomeEndColumnLetter = Coordinate::stringFromColumnIndex($incomeEndColumn);
+        $totalIncomeColumnLetter = Coordinate::stringFromColumnIndex($totalIncomeColumn);
+        $totalExpenseColumnLetter = Coordinate::stringFromColumnIndex($totalExpenseColumn);
 
         $sheet->setCellValue('A1', 'Income & Expenditure');
         $sheet->mergeCells("A1:{$lastColumn}1");
@@ -58,15 +68,14 @@ class ExcelExportService
 
         $headers = [
             'MONTH',
-            'Personal',
-            'San Drives',
-            'San Cakes',
-            'San Trains',
+            ...array_column($entities, 'name'),
             'Total Income',
             'Total Expenses',
             ...$expenseHeads,
         ];
-        $sheet->fromArray($headers, null, 'A4');
+        foreach ($headers as $index => $header) {
+            $sheet->setCellValueExplicit([$index + 1, 4], (string) $header, DataType::TYPE_STRING);
+        }
 
         $currencyUnit = $report['currency'] === 'MIXED' ? 'Code varies' : $report['currency'];
         $sheet->setCellValue('A5', '');
@@ -78,21 +87,28 @@ class ExcelExportService
         foreach ($report['months'] as $offset => $month) {
             $row = $firstDataRow + $offset;
             $sheet->setCellValue("A{$row}", Date::PHPToExcel($month['month_date']));
-            $incomeColumn = 2;
-            foreach (array_keys(ReportService::ENTITY_COLUMNS) as $slug) {
+            $incomeColumn = $incomeStartColumn;
+            foreach ($entitySlugs as $slug) {
                 $sheet->setCellValue([$incomeColumn++, $row], (float) ($month['income'][$slug] ?? 0));
             }
-            $sheet->setCellValue("F{$row}", "=SUM(B{$row}:E{$row})");
+            $sheet->setCellValue(
+                "{$totalIncomeColumnLetter}{$row}",
+                "=SUM(B{$row}:{$incomeEndColumnLetter}{$row})",
+            );
 
             foreach ($expenseHeads as $index => $head) {
                 $sheet->setCellValue([$expenseStartColumn + $index, $row], (float) ($month['expenses'][$head] ?? 0));
             }
 
             if ($expenseHeads === []) {
-                $sheet->setCellValue("G{$row}", 0);
+                $sheet->setCellValue("{$totalExpenseColumnLetter}{$row}", 0);
             } else {
                 $lastExpenseColumn = Coordinate::stringFromColumnIndex($lastColumnIndex);
-                $sheet->setCellValue("G{$row}", "=SUM(H{$row}:{$lastExpenseColumn}{$row})");
+                $expenseStartColumnLetter = Coordinate::stringFromColumnIndex($expenseStartColumn);
+                $sheet->setCellValue(
+                    "{$totalExpenseColumnLetter}{$row}",
+                    "=SUM({$expenseStartColumnLetter}{$row}:{$lastExpenseColumn}{$row})",
+                );
             }
         }
 
@@ -112,6 +128,11 @@ class ExcelExportService
             $sheet,
             $lastColumn,
             $lastColumnIndex,
+            $incomeStartColumn,
+            $incomeEndColumn,
+            $totalIncomeColumn,
+            $totalExpenseColumn,
+            $expenseStartColumn,
             $firstDataRow,
             $lastDataRow,
             $totalsRow,
@@ -150,7 +171,9 @@ class ExcelExportService
             'Date', 'Transaction No.', 'Entity', 'Customer', 'Account', 'Items', 'Description',
             'Payment Method', 'Reference', 'Status', 'Currency', 'Subtotal', 'Tax', 'Total',
         ];
-        $sheet->fromArray($headers, null, 'A4');
+        foreach ($headers as $index => $header) {
+            $sheet->setCellValueExplicit([$index + 1, 4], $header, DataType::TYPE_STRING);
+        }
 
         $firstDataRow = 5;
         foreach ($transactions->values() as $offset => $transaction) {
@@ -161,8 +184,9 @@ class ExcelExportService
                 return $item->item_name.' x '.$quantity.' @ '.number_format((float) $item->unit_price, 2, '.', '');
             })->implode('; ');
 
-            $sheet->fromArray([[
-                Date::PHPToExcel($transaction->transaction_date),
+            $sheet->setCellValue("A{$row}", Date::PHPToExcel($transaction->transaction_date));
+
+            $textValues = [
                 $transaction->transaction_number,
                 $transaction->entity?->name,
                 $transaction->customer?->name,
@@ -173,10 +197,14 @@ class ExcelExportService
                 $transaction->reference_number,
                 ucfirst($transaction->status),
                 strtoupper($transaction->currency),
-                (float) $transaction->subtotal,
-                (float) $transaction->tax_amount,
-                (float) $transaction->total_amount,
-            ]], null, "A{$row}");
+            ];
+            foreach ($textValues as $index => $value) {
+                $sheet->setCellValueExplicit([$index + 2, $row], (string) ($value ?? ''), DataType::TYPE_STRING);
+            }
+
+            $sheet->setCellValue("L{$row}", (float) $transaction->subtotal);
+            $sheet->setCellValue("M{$row}", (float) $transaction->tax_amount);
+            $sheet->setCellValue("N{$row}", (float) $transaction->total_amount);
         }
 
         $lastDataRow = $firstDataRow + $transactions->count() - 1;
@@ -213,11 +241,22 @@ class ExcelExportService
         $sheet,
         string $lastColumn,
         int $lastColumnIndex,
+        int $incomeStartColumn,
+        int $incomeEndColumn,
+        int $totalIncomeColumn,
+        int $totalExpenseColumn,
+        int $expenseStartColumn,
         int $firstDataRow,
         int $lastDataRow,
         int $totalsRow,
         string $currency,
     ): void {
+        $incomeStartColumnLetter = Coordinate::stringFromColumnIndex($incomeStartColumn);
+        $incomeEndColumnLetter = Coordinate::stringFromColumnIndex($incomeEndColumn);
+        $totalIncomeColumnLetter = Coordinate::stringFromColumnIndex($totalIncomeColumn);
+        $totalExpenseColumnLetter = Coordinate::stringFromColumnIndex($totalExpenseColumn);
+        $expenseStartColumnLetter = Coordinate::stringFromColumnIndex($expenseStartColumn);
+
         $sheet->getStyle("A1:{$lastColumn}1")->applyFromArray([
             'fill' => ['fillType' => Fill::FILL_SOLID, 'color' => ['rgb' => '17365D']],
             'font' => ['bold' => true, 'size' => 18, 'color' => ['rgb' => 'FFFFFF']],
@@ -242,11 +281,11 @@ class ExcelExportService
         if ($lastDataRow >= $firstDataRow) {
             $sheet->getStyle("A{$firstDataRow}:A{$lastDataRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::MONTH_FILL);
             $sheet->getStyle("A{$firstDataRow}:A{$lastDataRow}")->getFont()->getColor()->setRGB('FFFFFF');
-            $sheet->getStyle("B{$firstDataRow}:E{$lastDataRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::INCOME_FILL);
-            $sheet->getStyle("F{$firstDataRow}:F{$lastDataRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::TOTAL_INCOME_FILL);
-            $sheet->getStyle("G{$firstDataRow}:G{$lastDataRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::TOTAL_EXPENSE_FILL);
-            if ($lastColumnIndex >= 8) {
-                $sheet->getStyle("H{$firstDataRow}:{$lastColumn}{$lastDataRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::EXPENSE_FILL);
+            $sheet->getStyle("{$incomeStartColumnLetter}{$firstDataRow}:{$incomeEndColumnLetter}{$lastDataRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::INCOME_FILL);
+            $sheet->getStyle("{$totalIncomeColumnLetter}{$firstDataRow}:{$totalIncomeColumnLetter}{$lastDataRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::TOTAL_INCOME_FILL);
+            $sheet->getStyle("{$totalExpenseColumnLetter}{$firstDataRow}:{$totalExpenseColumnLetter}{$lastDataRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::TOTAL_EXPENSE_FILL);
+            if ($lastColumnIndex >= $expenseStartColumn) {
+                $sheet->getStyle("{$expenseStartColumnLetter}{$firstDataRow}:{$lastColumn}{$lastDataRow}")->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setRGB(self::EXPENSE_FILL);
             }
             $sheet->getStyle("A{$firstDataRow}:{$lastColumn}{$lastDataRow}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB('7F8C8D');
             $sheet->getStyle("A{$firstDataRow}:A{$lastDataRow}")->getNumberFormat()->setFormatCode('mmm-yy');
@@ -266,10 +305,10 @@ class ExcelExportService
         $sheet->getStyle("A1:{$lastColumn}{$totalsRow}")->getAlignment()->setVertical(Alignment::VERTICAL_CENTER);
 
         $sheet->getColumnDimension('A')->setWidth(15);
-        foreach (range(2, min(7, $lastColumnIndex)) as $column) {
+        foreach (range(2, min($totalExpenseColumn, $lastColumnIndex)) as $column) {
             $sheet->getColumnDimension(Coordinate::stringFromColumnIndex($column))->setWidth(16);
         }
-        for ($column = 8; $column <= $lastColumnIndex; $column++) {
+        for ($column = $expenseStartColumn; $column <= $lastColumnIndex; $column++) {
             $sheet->getColumnDimension(Coordinate::stringFromColumnIndex($column))->setWidth(18);
         }
 

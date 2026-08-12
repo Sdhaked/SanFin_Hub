@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreEntityRequest;
 use App\Http\Requests\UpdateEntityRequest;
 use App\Models\Entity;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -21,6 +23,54 @@ class EntityController extends Controller
             ->get();
 
         return view('entities.index', compact('entities'));
+    }
+
+    public function create(): View
+    {
+        return view('entities.create');
+    }
+
+    public function store(StoreEntityRequest $request): RedirectResponse
+    {
+        $data = $request->safe()->except('logo');
+        $data['type'] = 'business';
+        $logoPath = null;
+
+        if ($request->hasFile('logo')) {
+            $logoPath = $this->storeLogo($request->file('logo'));
+            $data['logo_path'] = $logoPath;
+        }
+
+        try {
+            $entity = DB::transaction(function () use ($data, $request): Entity {
+                $entity = Entity::query()->create($data);
+
+                $entity->users()->attach($request->user()->getKey(), [
+                    'role' => 'owner',
+                ]);
+
+                $entity->accounts()->create([
+                    'name' => $entity->name.' Income',
+                    'code' => 'INCOME',
+                    'type' => 'income',
+                    'category' => 'Sales',
+                    'description' => 'Default income account for '.$entity->name.'.',
+                    'is_system' => true,
+                    'is_active' => true,
+                ]);
+
+                return $entity;
+            });
+        } catch (Throwable $exception) {
+            $this->deleteManagedLogo($logoPath);
+
+            throw $exception;
+        }
+
+        return redirect()->route('entities.index')->with(
+            'success',
+            $entity->name.' company and its default income account were created successfully.',
+        );
     }
 
     public function edit(Entity $entity): View

@@ -24,7 +24,7 @@ Route::middleware(['auth', 'active.user'])->group(function (): void {
     Route::resource('services', ServiceController::class)->except('show');
     Route::resource('products', ProductController::class)->except('show');
     Route::resource('accounts', AccountController::class)->except('show');
-    Route::resource('entities', EntityController::class)->only(['index', 'edit', 'update']);
+    Route::resource('entities', EntityController::class)->only(['index', 'create', 'store', 'edit', 'update']);
 
     Route::prefix('income')->name('income.')->group(function (): void {
         Route::get('/', [IncomeController::class, 'index'])->name('index');

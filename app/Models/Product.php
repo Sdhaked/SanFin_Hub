@@ -46,7 +46,7 @@ class Product extends Model
         static::saving(function (Product $product): void {
             $entityIsAllowed = Entity::query()
                 ->whereKey($product->entity_id)
-                ->where('slug', 'san-cakes')
+                ->where('type', 'business')
                 ->exists();
 
             $accountIsValid = Account::query()
@@ -56,7 +56,7 @@ class Product extends Model
                 ->exists();
 
             if (! $entityIsAllowed || ! $accountIsValid) {
-                throw new DomainException('Products must belong to San Cakes and use the San Cakes income account.');
+                throw new DomainException('Products must belong to a business entity and use that entity\'s income account.');
             }
         });
     }

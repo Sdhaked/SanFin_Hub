@@ -70,7 +70,7 @@ class ReportService
         $entities = $this->consolidatedEntities($accessibleEntityIds);
         $entitySlugById = $entities
             ->filter(fn (array $entity): bool => $entity['id'] !== null)
-            ->mapWithKeys(fn (array $entity, string $slug): array => [(int) $entity['id'] => $slug]);
+            ->mapWithKeys(fn (array $entity): array => [(int) $entity['id'] => $entity['slug']]);
         $monthExpression = $this->monthExpression('transactions.transaction_date');
 
         $incomeRows = (clone $base)
@@ -96,7 +96,8 @@ class ReportService
             ->pluck('name')
             ->merge($expenseRows->pluck('expense_head'))
             ->filter()
-            ->unique(fn (string $name): string => mb_strtolower(trim($name)))
+            ->map(fn (string $name): string => trim($name))
+            ->unique(fn (string $name): string => mb_strtolower($name))
             ->sortBy(fn (string $name): string => mb_strtolower($name), SORT_NATURAL)
             ->values();
 
@@ -110,19 +111,22 @@ class ReportService
 
         $expenseLookup = [];
         foreach ($expenseRows as $row) {
-            $expenseLookup[(string) $row->month_key][(string) $row->expense_head] = (float) $row->amount;
+            $head = trim((string) $row->expense_head);
+            $key = mb_strtolower($head);
+            $expenseLookup[(string) $row->month_key][$key] = ($expenseLookup[(string) $row->month_key][$key] ?? 0) + (float) $row->amount;
         }
 
         $months = [];
         foreach ($this->monthKeys($periodStart, $periodEnd) as $monthKey) {
             $incomeByEntity = [];
-            foreach (self::ENTITY_COLUMNS as $slug => $label) {
+            foreach ($entities as $entity) {
+                $slug = $entity['slug'];
                 $incomeByEntity[$slug] = (float) ($incomeLookup[$monthKey][$slug] ?? 0);
             }
 
             $expensesByHead = [];
             foreach ($expenseHeads as $head) {
-                $expensesByHead[$head] = (float) ($expenseLookup[$monthKey][$head] ?? 0);
+                $expensesByHead[$head] = (float) ($expenseLookup[$monthKey][mb_strtolower($head)] ?? 0);
             }
 
             $months[] = [
@@ -267,12 +271,12 @@ class ReportService
     private function consolidatedEntities(?array $accessibleEntityIds = null): Collection
     {
         $found = Entity::query()
-            ->whereIn('slug', array_keys(self::ENTITY_COLUMNS))
             ->when($accessibleEntityIds !== null, fn (Builder $query): Builder => $query->whereIn('id', $accessibleEntityIds))
+            ->orderBy('name')
             ->get(['id', 'name', 'slug'])
             ->keyBy('slug');
 
-        return collect(self::ENTITY_COLUMNS)->map(function (string $label, string $slug) use ($found): array {
+        $referenceEntities = collect(self::ENTITY_COLUMNS)->map(function (string $label, string $slug) use ($found): array {
             $entity = $found->get($slug);
 
             return [
@@ -281,6 +285,16 @@ class ReportService
                 'slug' => $slug,
             ];
         });
+
+        $additionalEntities = $found
+            ->filter(fn (Entity $entity): bool => ! array_key_exists($entity->slug, self::ENTITY_COLUMNS))
+            ->map(fn (Entity $entity): array => [
+                'id' => $entity->id,
+                'name' => $entity->name,
+                'slug' => $entity->slug,
+            ]);
+
+        return $referenceEntities->merge($additionalEntities);
     }
 
     private function baseQuery(string $from, string $to, ?int $entityId = null, ?array $accessibleEntityIds = null): Builder

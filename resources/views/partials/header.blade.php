@@ -3,7 +3,7 @@
         <button class="sf-toggle" type="button" data-sidebar-toggle aria-label="Toggle menu">☰</button>
         <div>
             <div class="fw-bold">Central Finance Control Room</div>
-            <small class="text-muted d-none d-sm-inline">Personal + San Drives + San Cakes + San Trains</small>
+            <small class="text-muted d-none d-sm-inline" title="{{ $entitySummaryLabel ?: 'No active entities' }}">{{ Illuminate\Support\Str::limit($entitySummaryLabel ?: 'No active entities', 90) }}</small>
         </div>
     </div>
     <div class="d-flex align-items-center gap-2">

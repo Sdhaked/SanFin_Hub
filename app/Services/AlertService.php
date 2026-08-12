@@ -22,6 +22,7 @@ class AlertService
         }
 
         Product::query()
+            ->with('entity:id,name')
             ->when($entityIds !== null, fn ($query) => $query->whereIn('entity_id', $entityIds))
             ->where('is_active', true)
             ->where('track_inventory', true)
@@ -32,7 +33,7 @@ class AlertService
             ->each(fn (Product $product) => $alerts->push([
                 'level' => 'Stock',
                 'title' => 'Low stock: '.$product->name,
-                'message' => number_format((float) $product->stock_quantity, 2).' remaining; alert level is '.number_format((float) $product->reorder_level, 2).'.',
+                'message' => $product->entity->name.' — '.number_format((float) $product->stock_quantity, 2).' remaining; alert level is '.number_format((float) $product->reorder_level, 2).'.',
                 'url' => route('products.edit', $product),
             ]));
 

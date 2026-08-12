@@ -62,10 +62,15 @@ class AppServiceProvider extends ServiceProvider
         Paginator::useBootstrapFive();
 
         View::composer('partials.header', function ($view): void {
-            $entityIds = auth()->check()
-                ? auth()->user()->entities()->pluck('entities.id')->map(fn ($id): int => (int) $id)->all()
-                : [];
-            $view->with('notificationCount', app(AlertService::class)->all($entityIds)->count());
+            $entities = auth()->check()
+                ? auth()->user()->entities()->orderBy('entities.id')->get(['entities.id', 'entities.name', 'entities.is_active'])
+                : collect();
+            $entityIds = $entities->pluck('id')->map(fn ($id): int => (int) $id)->all();
+
+            $view->with([
+                'notificationCount' => app(AlertService::class)->all($entityIds)->count(),
+                'entitySummaryLabel' => $entities->where('is_active', true)->pluck('name')->join(' + '),
+            ]);
         });
     }
 }

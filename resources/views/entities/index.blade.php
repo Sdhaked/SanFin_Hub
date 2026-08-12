@@ -4,6 +4,7 @@
 @include('partials.page-heading', [
     'title' => 'Personal & Company Settings',
     'subtitle' => 'Manage the contact details, invoice identity, and logo used for each entity.',
+    'actions' => new Illuminate\Support\HtmlString('<a href="'.route('entities.create').'" class="btn btn-primary">Add Company</a>'),
 ])
 
 <div class="row g-3">
@@ -31,7 +32,14 @@
             </article>
         </div>
     @empty
-        <div class="col-12"><div class="sf-card"><div class="sf-empty">No entities are assigned to your account.</div></div></div>
+        <div class="col-12">
+            <div class="sf-card">
+                <div class="sf-empty">
+                    <p class="mb-3">No personal or company entities are assigned to your account.</p>
+                    <a class="btn btn-primary" href="{{ route('entities.create') }}">Add Your First Company</a>
+                </div>
+            </div>
+        </div>
     @endforelse
 </div>
 @endsection

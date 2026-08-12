@@ -1,6 +1,6 @@
 # SanFin Hub
 
-Personal and multi-business finance management for Personal, San Drives, San Cakes and San Trains.
+Personal and multi-business finance management for Personal, San Drives, San Cakes, San Trains, and additional companies you create in the admin panel.
 
 ## Requirements
 
@@ -26,6 +26,7 @@ Never expose the repository root through a web server. Only `public` may be web-
 ## Features
 
 - Secure email OTP authentication with expiry, retry limit, resend cooldown and throttling
+- Company management with automatic owner access and a default income account
 - Entity-tagged customers, services, products, inventory and chart of accounts
 - Income/sales with saved items, payment proof and entity-branded invoice PDF/email
 - Expenses with mandatory bill/receipt proof
