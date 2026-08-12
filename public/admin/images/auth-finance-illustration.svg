@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 520" role="img" aria-label="">
+  <defs>
+    <linearGradient id="screen" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#f8fbff"/>
+      <stop offset="1" stop-color="#d8eaff"/>
+    </linearGradient>
+    <linearGradient id="bar" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#258dff"/>
+      <stop offset="1" stop-color="#0755d1"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#ffd85d"/>
+      <stop offset=".55" stop-color="#e9a91f"/>
+      <stop offset="1" stop-color="#a86108"/>
+    </linearGradient>
+    <linearGradient id="calc" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#314e73"/>
+      <stop offset="1" stop-color="#0c1c34"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="180%">
+      <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#000b21" flood-opacity=".38"/>
+    </filter>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="17"/>
+    </filter>
+  </defs>
+
+  <ellipse cx="390" cy="459" rx="294" ry="35" fill="#0068db" opacity=".14" filter="url(#soft)"/>
+
+  <g filter="url(#shadow)">
+    <rect x="82" y="50" width="389" height="245" rx="19" fill="#aacdf8" opacity=".6"/>
+    <rect x="94" y="39" width="389" height="245" rx="19" fill="url(#screen)"/>
+    <rect x="117" y="66" width="343" height="22" rx="7" fill="#fff" opacity=".9"/>
+    <text x="132" y="81" fill="#17375e" font-family="Arial,sans-serif" font-size="11" font-weight="700">Revenue overview</text>
+    <rect x="117" y="105" width="343" height="105" rx="11" fill="#fff" opacity=".78"/>
+    <path d="M133 186c28-26 45-10 69-31s42 19 70-14 45 2 74-28 51-5 95-36" fill="none" stroke="#187cff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="441" cy="77" r="6" fill="#187cff"/>
+    <path d="M133 192h307" stroke="#b9d3ee" stroke-width="1"/>
+    <text x="124" y="237" fill="#122f55" font-family="Arial,sans-serif" font-size="20" font-weight="700">€12,45,000</text>
+    <text x="124" y="258" fill="#11a665" font-family="Arial,sans-serif" font-size="11" font-weight="700">+12.5% this month</text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="402" y="115" width="228" height="205" rx="18" fill="#bdd8f8" opacity=".7"/>
+    <rect x="414" y="103" width="228" height="205" rx="18" fill="url(#screen)"/>
+    <rect x="435" y="126" width="186" height="86" rx="12" fill="#fff" opacity=".92"/>
+    <circle cx="474" cy="169" r="25" fill="none" stroke="#dce9f7" stroke-width="15"/>
+    <path d="M474 144a25 25 0 0 1 22 37" fill="none" stroke="#147bf7" stroke-width="15"/>
+    <text x="514" y="157" fill="#1a3558" font-family="Arial,sans-serif" font-size="10" font-weight="700">Expenses</text>
+    <text x="514" y="177" fill="#102d53" font-family="Arial,sans-serif" font-size="14" font-weight="700">€43,500</text>
+    <text x="514" y="194" fill="#6a7f98" font-family="Arial,sans-serif" font-size="8">34% of revenue</text>
+    <rect x="435" y="224" width="186" height="64" rx="12" fill="#fff" opacity=".92"/>
+    <text x="451" y="246" fill="#1a3558" font-family="Arial,sans-serif" font-size="10" font-weight="700">Profit</text>
+    <text x="451" y="267" fill="#102d53" font-family="Arial,sans-serif" font-size="16" font-weight="700">€81,000</text>
+    <text x="536" y="267" fill="#11a665" font-family="Arial,sans-serif" font-size="8" font-weight="700">+18.2%</text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="148" y="342" width="58" height="105" rx="7" fill="url(#bar)"/>
+    <rect x="217" y="297" width="58" height="150" rx="7" fill="url(#bar)"/>
+    <rect x="286" y="245" width="58" height="202" rx="7" fill="url(#bar)"/>
+    <rect x="355" y="208" width="58" height="239" rx="7" fill="url(#bar)"/>
+    <path d="M128 448h306" stroke="#0f58bd" stroke-width="13" stroke-linecap="round"/>
+  </g>
+
+  <g filter="url(#shadow)">
+    <g transform="translate(351 360)">
+      <ellipse cx="0" cy="75" rx="46" ry="11" fill="#9c5b08"/>
+      <path d="M-46 60v15c0 7 21 12 46 12s46-5 46-12V60Z" fill="url(#gold)"/>
+      <ellipse cy="60" rx="46" ry="12" fill="#ffd65a" stroke="#b8730a" stroke-width="3"/>
+      <path d="M-46 42v16c0 7 21 12 46 12s46-5 46-12V42Z" fill="url(#gold)"/>
+      <ellipse cy="42" rx="46" ry="12" fill="#ffd65a" stroke="#b8730a" stroke-width="3"/>
+      <path d="M-46 24v16c0 7 21 12 46 12s46-5 46-12V24Z" fill="url(#gold)"/>
+      <ellipse cy="24" rx="46" ry="12" fill="#ffd65a" stroke="#b8730a" stroke-width="3"/>
+    </g>
+    <g transform="translate(438 390)">
+      <ellipse cx="0" cy="51" rx="42" ry="10" fill="#935406"/>
+      <path d="M-42 36v15c0 7 19 11 42 11s42-4 42-11V36Z" fill="url(#gold)"/>
+      <ellipse cy="36" rx="42" ry="11" fill="#ffd65a" stroke="#b8730a" stroke-width="3"/>
+      <path d="M-42 20v15c0 7 19 11 42 11s42-4 42-11V20Z" fill="url(#gold)"/>
+      <ellipse cy="20" rx="42" ry="11" fill="#ffd65a" stroke="#b8730a" stroke-width="3"/>
+    </g>
+    <circle cx="285" cy="411" r="57" fill="url(#gold)" stroke="#8e5105" stroke-width="5"/>
+    <circle cx="285" cy="411" r="45" fill="none" stroke="#ffe481" stroke-width="3" opacity=".8"/>
+    <text x="285" y="430" fill="#855009" font-family="Arial,sans-serif" font-size="55" font-weight="700" text-anchor="middle">€</text>
+  </g>
+
+  <g transform="translate(492 306) rotate(10 93 93)" filter="url(#shadow)">
+    <rect width="186" height="166" rx="20" fill="url(#calc)" stroke="#567ba7" stroke-width="4"/>
+    <rect x="23" y="20" width="140" height="35" rx="8" fill="#a7c5d8" stroke="#07162b" stroke-width="4"/>
+    <g fill="#52749d" stroke="#07162b" stroke-width="2">
+      <rect x="24" y="72" width="31" height="22" rx="5"/><rect x="66" y="72" width="31" height="22" rx="5"/><rect x="108" y="72" width="31" height="22" rx="5"/><rect x="150" y="72" width="16" height="22" rx="5"/>
+      <rect x="24" y="103" width="31" height="22" rx="5"/><rect x="66" y="103" width="31" height="22" rx="5"/><rect x="108" y="103" width="31" height="22" rx="5"/><rect x="150" y="103" width="16" height="22" rx="5"/>
+      <rect x="24" y="134" width="31" height="22" rx="5"/><rect x="66" y="134" width="31" height="22" rx="5"/><rect x="108" y="134" width="58" height="22" rx="5"/>
+    </g>
+  </g>
+
+  <circle cx="65" cy="388" r="13" fill="#0876ed"/>
+  <circle cx="678" cy="119" r="8" fill="#0876ed" opacity=".75"/>
+  <circle cx="701" cy="208" r="5" fill="#0876ed" opacity=".45"/>
+</svg>

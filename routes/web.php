@@ -18,7 +18,7 @@ require __DIR__.'/auth.php';
 
 Route::redirect('/', '/dashboard');
 
-Route::middleware('auth')->group(function (): void {
+Route::middleware(['auth', 'active.user'])->group(function (): void {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
     Route::resource('customers', CustomerController::class)->except('show');
     Route::resource('services', ServiceController::class)->except('show');

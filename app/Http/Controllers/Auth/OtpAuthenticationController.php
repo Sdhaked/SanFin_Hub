@@ -14,7 +14,9 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
+use Throwable;
 
 class OtpAuthenticationController extends Controller
 {
@@ -38,7 +40,7 @@ class OtpAuthenticationController extends Controller
         $email = $request->string('email')->lower()->toString();
         $requestedIp = $request->ip();
 
-        /** @var array{0: User, 1: string}|null $delivery */
+        /** @var array{0: User, 1: string, 2: int}|null $delivery */
         $delivery = DB::transaction(function () use ($email, $requestedIp): ?array {
             $user = User::query()
                 ->where('email', $email)
@@ -51,7 +53,7 @@ class OtpAuthenticationController extends Controller
             }
 
             $latestOtp = EmailOtp::query()
-                ->where('email', $email)
+                ->validFor($email)
                 ->latest('created_at')
                 ->first();
 
@@ -59,11 +61,6 @@ class OtpAuthenticationController extends Controller
                 && Carbon::parse($latestOtp->created_at)->isAfter(now()->subSeconds(self::OTP_RESEND_COOLDOWN_SECONDS))) {
                 return null;
             }
-
-            EmailOtp::query()
-                ->where('email', $email)
-                ->whereNull('consumed_at')
-                ->update(['consumed_at' => now()]);
 
             $plainOtp = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
 
@@ -80,12 +77,36 @@ class OtpAuthenticationController extends Controller
             ]);
             $otp->save();
 
-            return [$user, $plainOtp];
+            return [$user, $plainOtp, (int) $otp->getKey()];
         }, 3);
 
         if ($delivery) {
-            [$user, $plainOtp] = $delivery;
-            $user->notify(new LoginOtpNotification($plainOtp));
+            [$user, $plainOtp, $otpId] = $delivery;
+
+            try {
+                $user->notify(new LoginOtpNotification($plainOtp));
+            } catch (Throwable $exception) {
+                EmailOtp::query()
+                    ->whereKey($otpId)
+                    ->delete();
+
+                $request->session()->put('auth.otp.email', $email);
+
+                Log::warning('Login OTP delivery failed.', [
+                    'otp_id' => $otpId,
+                    'exception' => $exception::class,
+                ]);
+
+                return redirect()
+                    ->route('login.otp.verify.form')
+                    ->with('status', self::GENERIC_SENT_MESSAGE);
+            }
+
+            EmailOtp::query()
+                ->where('email', $email)
+                ->whereKeyNot($otpId)
+                ->whereNull('consumed_at')
+                ->update(['consumed_at' => now()]);
         }
 
         $request->session()->put('auth.otp.email', $email);
@@ -133,7 +154,9 @@ class OtpAuthenticationController extends Controller
                 return null;
             }
 
-            if (Carbon::parse($otp->expires_at)->isPast() || (int) $otp->attempts >= self::OTP_MAX_ATTEMPTS) {
+            $maxAttempts = max(1, (int) $otp->max_attempts);
+
+            if (Carbon::parse($otp->expires_at)->isPast() || (int) $otp->attempts >= $maxAttempts) {
                 $otp->forceFill(['consumed_at' => now()])->save();
 
                 return null;
@@ -143,7 +166,7 @@ class OtpAuthenticationController extends Controller
                 $attempts = (int) $otp->attempts + 1;
                 $changes = ['attempts' => $attempts];
 
-                if ($attempts >= self::OTP_MAX_ATTEMPTS) {
+                if ($attempts >= $maxAttempts) {
                     $changes['consumed_at'] = now();
                 }
 
@@ -191,6 +214,6 @@ class OtpAuthenticationController extends Controller
         $visible = mb_substr($localPart, 0, $visibleCharacters);
         $hiddenLength = max(3, mb_strlen($localPart) - $visibleCharacters);
 
-        return $visible.str_repeat('•', $hiddenLength).'@'.$domain;
+        return $visible.str_repeat("\u{2022}", $hiddenLength).'@'.$domain;
     }
 }

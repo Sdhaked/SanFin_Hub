@@ -98,3 +98,4 @@ a { color: inherit; }
     .sf-page { padding: 0; }
     .sf-card { border: 0; box-shadow: none; }
 }
+.sf-invoice-totals { max-width: 330px; }

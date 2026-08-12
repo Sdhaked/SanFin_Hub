@@ -14,7 +14,7 @@
             @endisset
         </a>
         <div class="dropdown">
-            <button class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" type="button">{{ auth()->user()->name ?? 'Account' }}</button>
+            <button class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" data-bs-display="static" type="button" aria-expanded="false">{{ auth()->user()->name ?? 'Account' }}</button>
             <ul class="dropdown-menu dropdown-menu-end">
                 <li><span class="dropdown-item-text small text-muted">{{ auth()->user()->email ?? '' }}</span></li>
                 <li><hr class="dropdown-divider"></li>
